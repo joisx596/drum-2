@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Drum Palace UG - Full System</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><style>
+body{background:#0b0f1a;color:#fff;font-family:Arial}
+.navbar{position:fixed;top:0;width:100%;z-index:999;background:#0f172a;border-bottom:1px solid #1f2a44}
+.navbar-brand{color:#38bdf8!important;font-weight:bold}
+.page{display:none;padding-top:80px}
+.active{display:block}
+.hero{background:linear-gradient(135deg,#0f172a,#111827);padding:20px;border-radius:15px;margin:10px}
+.hero h2{color:#38bdf8}
+.product-card{background:#111827;border-radius:15px;padding:10px;margin-bottom:15px;cursor:pointer;transition:.3s}
+.product-card:hover{transform:scale(1.03)}
+.product-img{width:100%;height:140px;object-fit:cover;border-radius:12px}
+.price{color:#38bdf8;font-weight:bold}
+.btn-primary{background:#38bdf8;border:none}
+.btn-dark{background:#1e293b;border:none}
+.badge{background:red}
+input,select,textarea{background:#111827;color:white;border:1px solid #1f2a44}
+</style></head><body><nav class="navbar">
+<div class="container-fluid">
+<a class="navbar-brand" href="#" onclick="showPage('home')">🥁 Drum Palace UG</a>
+<div>
+<button class="btn btn-dark" onclick="showPage('cart')">Cart <span id="cartCount" class="badge">0</span></button>
+<button class="btn btn-dark" onclick="showPage('login')">Admin</button>
+</div>
+</div>
+</nav><!-- HOME --><div id="home" class="page active container">
+<div class="hero">
+<h2>Welcome to Drum Palace UG</h2>
+<p>Premium drums & accessories</p>
+<button class="btn btn-primary" onclick="showPage('shop')">Shop Now</button>
+</div>
+<div class="row" id="homeProducts"></div>
+</div><!-- SHOP --><div id="shop" class="page container">
+<h4>Products</h4>
+<button class="btn btn-primary mb-2" onclick="showPage('adminProducts')">+ Manage Products</button>
+<div class="row" id="productList"></div>
+</div><!-- PRODUCT --><div id="product" class="page container">
+<button class="btn btn-dark mb-2" onclick="showPage('shop')">← Back</button>
+<div id="productDetail"></div>
+</div><!-- CART --><div id="cart" class="page container">
+<h4>Cart</h4>
+<div id="cartItems"></div>
+</div><!-- CHECKOUT --><div id="checkout" class="page container">
+<h4>Checkout</h4>
+<input id="phone" class="form-control mb-2" placeholder="MTN MoMo Phone">
+<button class="btn btn-primary" onclick="placeOrder()">Place Order</button>
+</div><!-- LOGIN --><div id="login" class="page container">
+<h4>Admin Login</h4>
+<input id="user" class="form-control mb-2" placeholder="Username">
+<input id="pass" type="password" class="form-control mb-2" placeholder="Password">
+<button class="btn btn-primary" onclick="login()">Login</button>
+</div><!-- ADMIN DASHBOARD --><div id="admin" class="page container">
+<h4>Orders Dashboard</h4>
+<button class="btn btn-dark mb-2" onclick="loadOrders()">Refresh Orders</button>
+<div id="orders"></div>
+</div><!-- ADMIN PRODUCT MANAGER --><div id="adminProducts" class="page container">
+<h4>Product Manager</h4><div class="card p-3 mb-3" style="background:#111827">
+<input id="pname" class="form-control mb-2" placeholder="Product Name">
+<input id="pprice" class="form-control mb-2" placeholder="Price">
+<input id="pimage" class="form-control mb-2" placeholder="Image URL">
+<textarea id="pdesc" class="form-control mb-2" placeholder="Description"></textarea>
+<button class="btn btn-primary" onclick="addProduct()">Add Product</button>
+</div><h5>Existing Products</h5>
+<div id="adminProductList"></div>
+</div><script>
+const API="https://drum-palace-backend-2.onrender.com";
+let products=[];
+let cart=[];
+
+function showPage(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+}
+
+async function loadProducts(){
+ let res=await fetch(API+"/products");
+ products=await res.json();
+ renderAll();
+}
+
+function renderAll(){
+ let html="";
+ products.forEach(p=>{
+ html+=`
+ <div class='col-6'>
+ <div class='product-card' onclick="openProduct('${p.id}')">
+ <img src='${p.image}' class='product-img'/>
+ <h6>${p.name}</h6>
+ <div class='price'>UGX ${p.price}</div>
+ </div></div>`;
+ });
+ document.getElementById('productList').innerHTML=html;
+ document.getElementById('homeProducts').innerHTML=html.slice(0,400);
+ renderAdminProducts();
+}
+
+function renderAdminProducts(){
+ let html="";
+ products.forEach(p=>{
+ html+=`
+ <div class='product-card'>
+ <b>${p.name}</b> - UGX ${p.price}
+ <button class='btn btn-sm btn-danger float-end' onclick="deleteProduct('${p.id}')">Delete</button>
+ </div>`;
+ });
+ document.getElementById('adminProductList').innerHTML=html;
+}
+
+function openProduct(id){
+ let p=products.find(x=>x.id==id);
+ showPage('product');
+ document.getElementById('productDetail').innerHTML=`
+ <img src='${p.image}' class='img-fluid rounded'/>
+ <h3>${p.name}</h3>
+ <h4 class='text-info'>UGX ${p.price}</h4>
+ <p>${p.description||''}</p>
+ <button class='btn btn-primary' onclick="addCart('${p.id}')">Add</button>`;
+}
+
+function addCart(id){
+ cart.push(products.find(x=>x.id==id));
+ document.getElementById('cartCount').innerText=cart.length;
+}
+
+async function addProduct(){
+ let product={
+ name:document.getElementById('pname').value,
+ price:document.getElementById('pprice').value,
+ image:document.getElementById('pimage').value,
+ description:document.getElementById('pdesc').value
+ };
+ await fetch(API+"/products",{
+ method:"POST",
+ headers:{"Content-Type":"application/json"},
+ body:JSON.stringify(product)
+ });
+ alert("Product added");
+ loadProducts();
+}
+
+async function deleteProduct(id){
+ await fetch(API+"/products/"+id,{method:"DELETE"});
+ alert("Deleted");
+ loadProducts();
+}
+
+function placeOrder(){
+ let order={phone:document.getElementById('phone').value,items:cart,total:cart.reduce((a,b)=>a+b.price,0)};
+ fetch(API+"/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)});
+ alert("Order placed");
+ cart=[];
+}
+
+function login(){
+ let u=document.getElementById('user').value;
+ let p=document.getElementById('pass').value;
+ if(u=="admin" && p=="admin123"){
+ showPage('admin');
+ loadOrders();
+ } else alert("Wrong login");
+}
+
+async function loadOrders(){
+ let res=await fetch(API+"/orders");
+ let orders=await res.json();
+ let html="";
+ orders.forEach(o=>{
+ html+=`
+ <div class='product-card'>
+ <b>${o.phone}</b><br>
+ UGX ${o.total}<br>
+ Status: ${o.status||'pending'}
+ </div>`;
+ });
+ document.getElementById('orders').innerHTML=html;
+}
+
+loadProducts();
+</script></body>
+</html>
